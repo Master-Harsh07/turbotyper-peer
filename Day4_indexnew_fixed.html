@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo Typer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,600;0,800;1,800;1,900&family=DM+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#dcebf3; --ink:#0f2a4a; --accent:#f26a1b; --on-accent:#1c1206;
+    --card:#fffdf9; --muted:#4d6279; --line:rgba(15,42,74,.2);
+    --bad:#c8321e; --good:#15784a; --road:#2f3b4b; --stripe:#0f2a4a; --focus:#0f2a4a;
+    --panel:#0f2a4a; --panel-ink:#eef5fa;
+    --display:"Archivo","Arial Black",system-ui,sans-serif;
+    --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0b1a2c; --ink:#e8f1f8; --card:#132a43; --muted:#9db2c7; --line:rgba(232,241,248,.22);
+      --bad:#ff8068; --good:#4cc38a; --road:#07111d; --stripe:#5aa2d6; --focus:#ffb27a;
+      --panel:#1a3856; --panel-ink:#e8f1f8;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo",system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:860px;margin:0 auto;padding:26px 18px 56px}
+
+  /* racing stripe across the top, with one car that drives through on load */
+  .top{position:relative;height:66px;overflow:hidden}
+  .top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:19px;
+    background:linear-gradient(var(--accent) 0 8px,#fff 8px 11px,var(--stripe) 11px 19px)}
+  .drive{position:absolute;left:0;bottom:3px;width:118px;height:38px;z-index:1;transform:translateX(-140px);
+    animation:drive 1.7s cubic-bezier(.25,.7,.3,1) .15s forwards}
+  .drive svg{display:block;width:100%;height:100%}
+  @keyframes drive{to{transform:translateX(calc(100vw + 30px))}}
+
+  h1{font:italic 900 clamp(2.7rem,9vw,4.8rem)/.92 var(--display);letter-spacing:-.035em;margin:26px 0 12px}
+  h2{font:italic 800 1.5rem/1.1 var(--display);letter-spacing:-.02em;margin:0 0 8px}
+  p.lead{max-width:56ch;color:var(--muted);font-size:1.05rem;margin:0 0 28px}
+
+  button{background:var(--accent);color:var(--on-accent);border:2px solid var(--accent);border-radius:6px;padding:10px 18px;
+    font:800 1rem var(--display);cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.3);transition:transform .06s,box-shadow .06s}
+  button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+  button.alt{background:transparent;color:inherit;border-color:currentColor;box-shadow:none}
+  button.alt:active:not(:disabled){transform:none;opacity:.7}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button:focus-visible,input:focus-visible,select:focus-visible,#passage:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+  input,select{font:600 1rem var(--display);padding:9px 12px;border-radius:6px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+  .panel input,.panel select{border-color:var(--panel-ink)}
+  label{font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .hide{display:none!important}
+  .msg{min-height:1.6em;font-weight:600;margin:12px 0 0}
+
+  /* menu */
+  .driver{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+  .mode{padding:22px 22px 12px;border-radius:10px}
+  .mode p{margin:0 0 18px;font-size:.95rem}
+  .mode.solo{background:var(--panel);color:var(--panel-ink)}
+  .mode.solo p{color:rgba(238,245,250,.78)}
+  .mode.online{background:var(--card);border:2px solid var(--ink)}
+  .mode.online p{color:var(--muted)}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+  .mode .row{align-items:flex-end}
+  .cfg{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  #joinCode{width:10ch;text-transform:uppercase;letter-spacing:.12em;text-align:center}
+
+  /* lobby */
+  .lobby-card{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:24px;max-width:520px}
+  #code{display:inline-block;margin:6px 0 18px;padding:4px 20px 4px 30px;font:900 3.2rem/1.2 var(--display);letter-spacing:.2em;
+    color:#0f2a4a;background:#fff;border:3px solid #0f2a4a;border-radius:8px;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px rgba(15,42,74,.3)}
+  #plist{list-style:none;margin:0 0 18px;padding:0;border-top:1px solid var(--line)}
+  #plist li{padding:9px 2px;border-bottom:1px solid var(--line);font-weight:600}
+  #plist .tag{float:right;font-weight:400;color:var(--muted)}
+
+  /* race */
+  #track{background:var(--card);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+  .lane{display:flex;align-items:center;gap:10px;height:var(--lh,66px)}
+  .lane .nm{width:110px;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lane.me .nm{font-weight:800}
+  .lane.me .nm::before{content:"";display:inline-block;width:4px;height:14px;margin-right:6px;background:var(--accent);vertical-align:-2px}
+  .road{position:relative;flex:1;height:calc(var(--lh,66px) - 8px);background-color:var(--road);border-radius:4px;overflow:hidden;
+    background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.3) 0 14px,transparent 14px 30px);
+    background-size:100% 2px;background-repeat:no-repeat;background-position:0 50%}
+  .road::after{content:"";position:absolute;right:0;top:0;bottom:0;width:12px;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/6px 6px}
+  .car{position:absolute;top:4px;bottom:4px;left:0;width:min(calc((var(--lh,76px) - 16px) * 3.08),34%);transition:left .2s linear,transform .2s linear}
+  .car svg{display:block;width:100%;height:100%;overflow:visible}
+  .pc{width:44px;text-align:right;font-size:.85rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+  #hud{display:grid;grid-template-columns:repeat(5,1fr);border:2px solid var(--ink);border-radius:8px;margin-bottom:14px;background:var(--card)}
+  .stat{padding:8px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .stat:last-child{border-right:0}
+  .stat span{font-size:.8rem;color:var(--muted)}
+  .stat b{font:800 1.55rem/1.2 var(--display);font-variant-numeric:tabular-nums}
+
+  #passage{font:400 1.3rem/2 var(--mono);background:var(--card);border-radius:8px;border-left:6px solid var(--accent);
+    padding:14px 22px;margin-bottom:8px;cursor:text;user-select:none;min-height:calc(4 * 2.6rem + 28px)}
+  #passage .ln{white-space:pre-wrap}
+  #passage .ok{color:var(--good)}
+  #passage .cur{background:var(--accent);color:var(--on-accent);border-radius:3px}
+  #passage.flash{animation:fl .35s}
+  @keyframes fl{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #typed{position:absolute;opacity:0;width:1px;height:1px}
+
+  .note{min-height:2.5em;padding:6px 12px;border-radius:6px;font-weight:600;margin-bottom:14px}
+  .note.bad{background:var(--bad);color:#fff}
+
+  .standings{background:var(--card);border-radius:10px;padding:14px 18px;margin-bottom:14px}
+  .standings h3{margin:0 0 6px;font:800 1.05rem var(--display)}
+  #board{margin:0;padding:0;list-style:none;counter-reset:p}
+  #board li{counter-increment:p;display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+  #board li::before{content:counter(p);width:1.2em;font-weight:800;color:var(--muted)}
+  #board .who{flex:1}
+  #board .sc{color:var(--muted);font-variant-numeric:tabular-nums}
+  #board li.me .who{font-weight:800}
+
+  #result{background:var(--panel);color:var(--panel-ink);border-radius:10px;padding:22px;margin-bottom:14px}
+  #result h2{font-size:2rem}
+  .rstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px 18px;margin:14px 0 20px}
+  .rstats div{display:flex;flex-direction:column}
+  .rstats span{font-size:.82rem;opacity:.75}
+  .rstats b{font:800 1.4rem var(--display);font-variant-numeric:tabular-nums}
+
+  #count{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:italic 900 min(32vw,240px) var(--display);
+    color:#fff;background:rgba(15,42,74,.82);z-index:5}
+
+  footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem;max-width:62ch}
+
+  @media (max-width:700px){
+    .modes{grid-template-columns:1fr}
+    #hud{grid-template-columns:repeat(3,1fr)}
+    .stat:nth-child(3){border-right:0}
+    .stat:nth-child(n+4){border-top:1px solid var(--line)}
+    .lane{gap:6px}
+    .lane .nm{width:54px;font-size:.78rem}
+    .lane.me .nm::before{display:none}
+    .lane.me .nm{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:3px;text-underline-offset:3px}
+    .pc{width:34px;font-size:.78rem}
+    #track{padding:8px 8px}
+    #passage{font-size:1.1rem;min-height:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .drive{display:none}
+    #passage.flash{animation:none;outline:3px solid var(--bad)}
+    .car{transition:none}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/>
+    </linearGradient>
+    <linearGradient id="rimshine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/>
+    </linearGradient>
+    <path id="carbody" d="M8 36 L11 26 L38 23 L54 14 L64 18 L78 21 L96 21 L108 23 L142 31 L153 35 L151 39 L10 39 Z"/>
+    <g id="wheel">
+      <circle r="11" fill="#14161b"/>
+      <circle r="9.2" fill="none" stroke="#2c303a" stroke-width="1.2"/>
+      <circle r="6.3" fill="#c5ccd7"/><circle r="6.3" fill="url(#rimshine)"/>
+      <g stroke="#6a7280" stroke-width="1.1" stroke-linecap="round">
+        <line x1="0" y1="0" x2="5.3" y2="0"/><line x1="0" y1="0" x2="1.64" y2="5.04"/><line x1="0" y1="0" x2="-4.29" y2="3.12"/>
+        <line x1="0" y1="0" x2="-4.29" y2="-3.12"/><line x1="0" y1="0" x2="1.64" y2="-5.04"/>
+      </g>
+      <circle r="1.8" fill="#2a2e36"/>
+    </g>
+  </defs>
+  <symbol id="car" viewBox="0 0 160 52">
+    <ellipse cx="80" cy="49.5" rx="74" ry="2.6" fill="#000" opacity=".3"/>
+    <rect x="13" y="12" width="3" height="14" fill="#23262d"/>
+    <path d="M2 6 H27 L25 12.5 H4 Z" fill="var(--c)"/><path d="M2 6 H27 L26.6 7.6 H2.4 Z" fill="#fff" opacity=".4"/>
+    <rect x="1.5" y="4" width="3" height="13" rx="1" fill="#1a1d24"/>
+    <use href="#carbody" fill="var(--c)"/>
+    <use href="#carbody" fill="url(#shade)"/>
+    <path d="M14 27.5 L50 23 L52 25.2 L16 29.6 Z" fill="#fff" opacity=".85"/>
+    <path d="M44 28 L104 28 L108 34 L46 35 Z" fill="#000" opacity=".16"/>
+    <path d="M98 26.5 L106 26.5 L108 31.5 L98 31.5 Z" fill="#0b0d11"/>
+    <circle cx="68" cy="29.5" r="5.8" fill="#fff"/>
+    <path d="M76 22 Q87 15.5 99 22 Z" fill="#0f1218"/>
+    <circle cx="87" cy="17.8" r="5" fill="#f4f1ea"/>
+    <path d="M82 16.5 Q87 11 92 14.5" stroke="var(--c)" stroke-width="1.7" fill="none"/>
+    <rect x="88.6" y="15.4" width="4.6" height="3.4" rx="1.2" fill="#18283a"/>
+    <path d="M80 22 Q87 12.5 100 20.5" stroke="#0f1218" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+    <rect x="48" y="38" width="62" height="3.2" fill="#13161c"/>
+    <use href="#wheel" x="36" y="37.5"/>
+    <use href="#wheel" transform="translate(124 38) scale(.94)"/>
+    <rect x="141" y="38" width="2.2" height="5" fill="#13161c"/>
+    <path d="M128 42.5 H158 L157 46.2 H130 Z" fill="#14171d"/>
+    <rect x="150.5" y="37.5" width="4" height="9" rx="1" fill="var(--c)"/>
+  </symbol>
+</svg>
+
+<div class="top" aria-hidden="true">
+  <div class="drive" style="--c:#e4572e"><svg viewBox="0 0 160 52"><use href="#car"/></svg></div>
+</div>
+
+<main>
+  <h1>Turbo Typer</h1>
+  <p class="lead">Race the clock, from 30 seconds to 10 minutes. Take on four computer drivers, or send a room code to friends. A wrong key stalls your engine, and keep missing and it stalls for longer.</p>
+
+  <section id="menu">
+    <div class="driver">
+      <label for="name">Driver name</label>
+      <input id="name" maxlength="12" value="Racer" size="12">
+    </div>
+
+    <div class="modes">
+      <div class="mode solo panel">
+        <h2>Race the computer</h2>
+        <p>The other cars pull away when you type your first key.</p>
+        <div class="row">
+          <label class="field">Race length
+            <select id="dur"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select>
+          </label>
+          <label class="field">Difficulty
+            <select id="diff">
+              <option value="easy">Easy, cars about 30 WPM</option>
+              <option value="medium" selected>Medium, cars about 45 WPM</option>
+              <option value="hard">Hard, cars about 65 WPM</option>
+            </select>
+          </label>
+        </div>
+        <div class="row"><button id="bSingle">Start race</button></div>
+      </div>
+
+      <div class="mode online">
+        <h2>Race friends</h2>
+        <p>Make a room and share the code, or enter a code you were sent. As many friends as you like can join, and the host picks the race length.</p>
+        <div class="row"><button id="bCreate" class="alt">Create room</button></div>
+        <div class="row">
+          <input id="joinCode" maxlength="4" placeholder="CODE" aria-label="Room code">
+          <button id="bJoin" class="alt">Join room</button>
+        </div>
+      </div>
+    </div>
+    <div id="menuMsg" class="msg" role="status"></div>
+  </section>
+
+  <section id="lobby" class="hide">
+    <div class="lobby-card">
+      <div>Room code</div>
+      <div id="code"></div>
+      <ul id="plist"></ul>
+      <div id="cfgHost" class="cfg hide">
+        <label class="field">Race length
+          <select id="cfgDur"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select>
+        </label>
+        <label class="field">Difficulty
+          <select id="cfgDiff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+        </label>
+      </div>
+      <p id="cfgInfo" class="msg hide"></p>
+      <div class="row"><button id="bStart">Start race</button><button id="bCopy" class="alt">Copy invite link</button><button id="bLeave" class="alt">Leave</button></div>
+      <div id="lobbyMsg" class="msg" role="status"></div>
+    </div>
+  </section>
+  <div id="count" class="hide"></div>
+
+  <section id="race" class="hide">
+    <div id="hud">
+      <div class="stat"><span>Speed (WPM)</span><b id="wpm">0</b></div>
+      <div class="stat"><span>Accuracy</span><b id="acc">100%</b></div>
+      <div class="stat"><span>Mistakes</span><b id="err">0</b></div>
+      <div class="stat"><span>Time left</span><b id="time">1:00</b></div>
+      <div class="stat"><span>Position</span><b id="pos">1/5</b></div>
+    </div>
+    <div id="track"></div>
+    <div id="passage" tabindex="0"></div>
+    <div id="stall" class="note" role="status"></div>
+    <input id="typed" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type here">
+    <div class="standings"><h3>Standings</h3><ol id="board"></ol></div>
+    <div id="result" class="hide">
+      <h2 id="rTitle"></h2>
+      <div id="rText" class="rstats"></div>
+      <div class="row"><button id="bAgain">Race again</button><button id="bMenu" class="alt">Back to menu</button></div>
+    </div>
+  </section>
+
+  <footer>Online rooms are private: only people with your code can join, and there is no chat. Use a nickname, not your real name.</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const input = $("typed");
+
+/* ---------- race settings and text ---------- */
+const DUR_LABEL = {30:"30 seconds", 60:"1 minute", 300:"5 minutes", 600:"10 minutes"};
+const DIFF_LABEL = {easy:"Easy", medium:"Medium", hard:"Hard"};
+const BOT_WPM = {easy:30, medium:45, hard:65};
+const cleanDur = v => DUR_LABEL[Number(v)] ? Number(v) : 60;
+const cleanDiff = v => DIFF_LABEL[v] ? v : "medium";
+
+const EASY = ("the and run fast car road race time hand key type fox dog sun blue red light wind jump over near far good best win play " +
+  "home day night step move turn stop start line lap wheel speed flag track team big small quick slow wave fire ring drive ride point " +
+  "word text cloud rain tree stone river fish bird gold hill lake sand wood ball door book cake moon star ship tent").split(" ");
+const MED = {
+  adj:"quick calm bright steady brave clever quiet heavy gentle sharp young golden narrow loud smooth patient cheerful".split(" "),
+  noun:"driver engine mountain river tiger keyboard window garden captain teacher bridge lantern farmer pilot harbor racer valley rocket market".split(" "),
+  tv:"followed crossed watched passed reached carried noticed repaired chased remembered studied".split(" "),
+  iv:"smiled waited stopped arrived laughed shouted vanished".split(" "),
+  adv:"carefully quickly quietly slowly bravely easily safely early".split(" ")
+};
+const HARD = {
+  adj:"relentless treacherous meticulous enormous unpredictable ancient fragile magnificent stubborn exhausted".split(" "),
+  noun:"mechanic championship thunderstorm architect circuit sculptor expedition volcano apprentice laboratory".split(" "),
+  tv:"reconstructed investigated outmaneuvered documented rehearsed overtook".split(" "),
+  iv:"hesitated collapsed celebrated disappeared protested".split(" "),
+  adv:"relentlessly methodically unexpectedly gracefully reluctantly".split(" ")
+};
+function sentence(hard){
+  const W = hard ? HARD : MED, k = Math.floor(Math.random() * 3), n = () => 2 + Math.floor(Math.random() * 98);
+  const a = () => rnd(W.adj), o = () => rnd(W.noun), tv = () => rnd(W.tv), iv = () => rnd(W.iv), av = () => rnd(W.adv);
+  let s;
+  if(!hard){
+    s = k === 0 ? "The " + a() + " " + o() + " " + tv() + " the " + a() + " " + o() + " " + av() + "."
+      : k === 1 ? "The " + o() + " " + iv() + " " + av() + " before the " + o() + " " + iv() + "."
+      : "Every " + o() + " " + tv() + " a " + a() + " " + o() + ", and the " + o() + " " + iv() + ".";
+  } else {
+    s = k === 0 ? "On lap " + n() + ", the " + a() + " " + o() + " " + tv() + " the " + a() + " " + o() + " " + av() + "."
+      : k === 1 ? '"' + a() + " " + o() + " " + iv() + '," said the ' + o() + "; nobody believed it."
+      : n() + " " + o() + "s (all " + a() + ") " + tv() + " the " + o() + ", then " + iv() + ": " + n() + "% sure!";
+  }
+  return s[0].toUpperCase() + s.slice(1);
+}
+function makeText(diff, sec){
+  const need = Math.max(240, Math.round(sec / 60 * 115 * 5));   // long enough that only a very fast typist reaches the end
+  let out = "";
+  while(out.length < need){
+    if(diff === "easy"){ const w = []; for(let i = 0; i < 8; i++) w.push(rnd(EASY)); out += w.join(" ") + " "; }
+    else out += sentence(diff === "hard") + " ";
+  }
+  return out.trim();
+}
+
+/* ---------- state ---------- */
+let text = "", lines = [], starts = [], pos = 0, errors = 0, streak = 0, stallSec = 0, startT = 0, endT = 0, durMs = 60000;
+let locked = false, running = false, done = false, myId = "me";
+let mode = "single", isHost = false, players = [], botsOn = false, lastBotT = 0;
+let peer = null, conns = {}, hostConn = null, room = "", racing = false, sendTimer = null, stateTimer = null;
+let cfg = {dur:60, diff:"medium"};
+
+/* ---------- typing engine ---------- */
+function elapsed(){ return startT ? (done ? endT : performance.now()) - startT : 0; }
+function wpm(){ const e = elapsed(); return e > 1500 ? Math.round(pos / 5 / (e / 60000)) : 0; }
+function acc(){ const t = pos + errors; return t ? Math.round(pos / t * 100) : 100; }
+function fmt(ms){ const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+function setText(t){
+  text = t; lines = []; starts = [];
+  let i = 0;
+  while(i < text.length){
+    let j = i + 52;
+    if(j < text.length){ const k = text.lastIndexOf(" ", j - 1); if(k > i) j = k + 1; } else j = text.length;
+    lines.push(text.slice(i, j)); starts.push(i); i = j;
+  }
+}
+
+function render(){
+  if(!lines.length){ $("passage").innerHTML = ""; return; }
+  let li = lines.length - 1;
+  while(li > 0 && starts[li] > pos) li--;
+  const from = Math.max(0, li - 1), to = Math.min(lines.length - 1, li + 2);
+  let html = "";
+  for(let n = from; n <= to; n++){
+    const s = starts[n], e = s + lines[n].length;
+    if(e <= pos) html += '<div class="ln ok">' + esc(lines[n]) + '</div>';
+    else if(s > pos) html += '<div class="ln">' + esc(lines[n]) + '</div>';
+    else {
+      const k = pos - s;
+      html += '<div class="ln"><span class="ok">' + esc(lines[n].slice(0, k)) + '</span><span class="cur">' + esc(lines[n][k]) +
+        '</span>' + esc(lines[n].slice(k + 1)) + '</div>';
+    }
+  }
+  $("passage").innerHTML = html;
+}
+
+function clearNote(){ $("stall").textContent = ""; $("stall").classList.remove("bad"); }
+
+function resetRace(t){
+  setText(t); pos = 0; errors = 0; streak = 0; stallSec = 0; startT = 0; endT = 0;
+  locked = false; done = false; running = false;
+  $("result").classList.add("hide"); clearNote();
+  render();
+}
+
+function typeChar(ch){
+  if(!running || locked || done) return;
+  if(!startT){ startT = performance.now(); onGo(); }
+  if(ch === text[pos]){
+    pos++; streak = 0; render();
+    if(pos >= text.length) finish();
+  } else {
+    errors++; streak++;
+    const ms = Math.min(2000, 700 + (streak - 1) * 300);   // repeated mistakes = longer stall
+    locked = true; stallSec += ms / 1000;
+    $("stall").textContent = "Wrong key. Engine stalled for " + (ms / 1000).toFixed(1) + "s."; $("stall").classList.add("bad");
+    const p = $("passage"); p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
+    setTimeout(() => { locked = false; clearNote(); }, ms);
+  }
+}
+
+input.addEventListener("input", e => {
+  const s = e.inputType === "insertFromPaste" ? "" : (e.data || input.value);
+  input.value = "";
+  for(const ch of String(s)) typeChar(ch);
+});
+document.addEventListener("keydown", () => { if(running && document.activeElement !== input) input.focus(); });
+$("passage").addEventListener("click", () => input.focus());
+
+function finish(){
+  done = true; endT = performance.now(); running = false;
+  if(mode === "single") botsOn = false;
+  showResult("Finished");
+}
+function timeUp(){
+  done = true; endT = startT + durMs; running = false; locked = false; clearNote();
+  if(mode === "single") botsOn = false;
+  showResult("Time's up");
+}
+
+function showResult(title){
+  $("rTitle").textContent = title;
+  const st = [["Speed", wpm() + " WPM"], ["Accuracy", acc() + "%"], ["Mistakes", errors],
+    ["Characters", pos], ["Lost to stalls", stallSec.toFixed(1) + "s"]];
+  $("rText").innerHTML = st.map(s => "<div><span>" + s[0] + "</span><b>" + s[1] + "</b></div>").join("");
+  $("result").classList.remove("hide");
+  $("bAgain").classList.toggle("hide", mode === "multi" && !isHost);
+}
+
+function tick(){
+  if(running && startT && !done && elapsed() >= durMs) timeUp();
+  $("wpm").textContent = wpm(); $("acc").textContent = acc() + "%";
+  $("err").textContent = errors; $("time").textContent = fmt(durMs - elapsed());
+  frame();
+  requestAnimationFrame(tick);
+}
+
+/* ---------- race: cars, bots, standings ---------- */
+const BOTS = ["Turbo", "Blaze", "Nitro", "Viper", "Bolt"];
+const COLORS = ["#e4572e", "#1f6fd1", "#e8b400", "#1a9c8a", "#8a94a6", "#c2307a", "#4f9d2d", "#d97b1d", "#2a3d8f", "#a3472c"];
+const NUMS = ["7", "14", "27", "33", "44", "55", "63", "77", "88", "99"];
+
+function ordinal(n){ const s = ["th","st","nd","rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function show(id){ ["menu", "lobby", "race"].forEach(s => { const e = $(s); if(e) e.classList.toggle("hide", s !== id); }); }
+function myName(){ return ($("name").value.trim() || "Racer").slice(0, 12); }
+function newPlayer(id, name){ return {id, name, p:0, wpm:0, err:0, fin:false, full:false, place:0}; }
+function resetPlayer(r){ r.p = 0; r.wpm = 0; r.err = 0; r.fin = false; r.full = false; r.place = 0; }
+// fin = this racer is done (reached the end or time ran out); full = reached the end of the text
+function markFinish(r){
+  r.fin = true;
+  if((+r.p || 0) >= 1){ r.full = true; r.place = players.filter(x => x.full).length; }
+}
+function sorted(){ return players.slice().sort((a, b) => (b.full - a.full) || (a.full ? a.place - b.place : (b.p - a.p) || (b.wpm - a.wpm))); }
+function rank(){ return sorted().findIndex(r => r.id === myId); }
+
+function startSingle(){
+  mode = "single"; myId = "me"; show("race");
+  const diff = cleanDiff($("diff").value), sec = cleanDur($("dur").value), base = BOT_WPM[diff];
+  durMs = sec * 1000;
+  const names = BOTS.slice().sort(() => Math.random() - .5).slice(0, 4);
+  players = [newPlayer("me", myName())].concat(names.map((n, i) => {
+    const b = newPlayer("b" + i, n);
+    b.bot = true; b.cps = base * (0.75 + Math.random() * 0.5) * 5 / 60; b.seed = Math.random() * 9; b.stallUntil = 0;
+    return b;
+  }));
+  botsOn = false; resetRace(makeText(diff, sec)); running = true; input.focus();
+  $("stall").textContent = "Start typing to begin the race.";
+}
+
+function onGo(){   // the player pressed the first key: cars start moving
+  if(mode === "single"){ botsOn = true; lastBotT = performance.now(); clearNote(); }
+}
+
+function moveBots(){
+  const now = performance.now(), dt = Math.min((now - lastBotT) / 1000, .1); lastBotT = now;
+  players.forEach(r => {
+    if(!r.bot || r.fin || now < r.stallUntil) return;
+    if(Math.random() < 0.25 * dt) r.stallUntil = now + 700;            // bots make mistakes too
+    r.p += r.cps * (0.85 + 0.3 * Math.sin(now / 1250 + r.seed)) * dt / text.length;
+    r.wpm = Math.round(r.cps * 12);
+    if(r.p >= 1){ r.p = 1; markFinish(r); }
+  });
+}
+
+function carSvg(i){
+  return '<svg viewBox="0 0 160 52" aria-hidden="true"><use href="#car"/><text x="68" y="32" text-anchor="middle" font-size="7.6" ' +
+    'font-weight="800" fill="#111" font-family="Archivo,Arial,sans-serif">' + NUMS[i % NUMS.length] + '</text></svg>';
+}
+function laneHeight(n){ return n <= 5 ? 78 : n <= 8 ? 66 : n <= 12 ? 54 : 44; }
+
+function drawTrack(){
+  const t = $("track"), key = players.map(r => r.id).join();
+  if(t.dataset.k !== key){
+    t.dataset.k = key;
+    t.style.setProperty("--lh", laneHeight(players.length) + "px");
+    t.innerHTML = players.map((r, i) => '<div class="lane' + (r.id === myId ? ' me' : '') + '"><span class="nm">' + esc(r.name) +
+      '</span><div class="road"><div class="car" style="--c:' + COLORS[i % COLORS.length] + '">' + carSvg(i) +
+      '</div></div><span class="pc">0%</span></div>').join("");
+  }
+  players.forEach((r, i) => {
+    const lane = t.children[i]; if(!lane) return;
+    const p = Math.min(1, Math.max(0, +r.p || 0)), car = lane.querySelector(".car");
+    car.style.left = (p * 100) + "%"; car.style.transform = "translateX(-" + (p * 100) + "%)";
+    lane.querySelector(".pc").textContent = Math.round(p * 100) + "%";
+  });
+}
+
+function drawBoard(){
+  $("board").innerHTML = sorted().map(r => '<li' + (r.id === myId ? ' class="me"' : "") + '><span class="who">' + esc(r.name) +
+    (r.id === myId ? " (you)" : "") + '</span><span class="sc">' + (r.full ? "Reached the end" : Math.round((+r.p || 0) * 100) + "%") +
+    ", " + (+r.wpm || 0) + " WPM</span></li>").join("");
+}
+
+function allDone(){ return mode === "single" || players.every(r => r.fin); }
+
+function frame(){
+  const me = players.find(r => r.id === myId);
+  if(me){
+    me.p = text ? pos / text.length : 0; me.wpm = wpm(); me.err = errors;
+    if(done && !me.fin){ if(mode === "single" || isHost) markFinish(me); else me.fin = true; }
+  }
+  if(mode === "single" && botsOn && !done) moveBots();
+  drawTrack(); drawBoard();
+  if(players.length) $("pos").textContent = (rank() + 1) + "/" + players.length;
+  if(done && me){
+    $("rTitle").textContent = me.full ? (me.place === 1 ? "You won the race" : "You finished " + ordinal(me.place) + " of " + players.length)
+      : allDone() ? (rank() === 0 ? "Time's up. You won the race" : "Time's up. You finished " + ordinal(rank() + 1) + " of " + players.length)
+      : "Time's up. Waiting for the others";
+  }
+}
+
+function toMenu(){ botsOn = false; running = false; leaveRoom(); $("result").classList.add("hide"); show("menu"); }
+function again(){ if(mode === "single") startSingle(); else if(isHost) backToLobby(); }
+
+$("bSingle").addEventListener("click", startSingle);
+$("bMenu").addEventListener("click", toMenu);
+$("bAgain").addEventListener("click", again);
+
+/* ---------- online multiplayer (PeerJS: the host's browser is the server) ---------- */
+const PREFIX = "turbotyper-";
+/* Signaling server. null = PeerJS free cloud (0.peerjs.com). If that is blocked/down on your network,
+   host your own (npx peerjs --port 9000, or deploy to Render) and set e.g.
+   {host:"your-app.onrender.com", port:443, secure:true, path:"/"} */
+const PEER_SERVER = null;
+const PEER_OPTS = Object.assign({debug:1}, PEER_SERVER || {}, {config:{iceCandidatePoolSize:4, iceServers:[
+  {urls:"stun:stun.l.google.com:19302"}, {urls:"stun:stun1.l.google.com:19302"}, {urls:"stun:global.stun.twilio.com:3478"},
+  {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}
+]}});
+function havePeer(){ if(typeof Peer === "undefined"){ msg("Online play could not load (PeerJS blocked or offline). Check your internet and reload."); return false; } return true; }
+function msg(m){ $("menuMsg").textContent = m; }
+function sendAll(m){ Object.values(conns).forEach(c => { if(c.open) c.send(m); }); }
+function newCode(){ const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for(let i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)]; return c; }
+
+function leaveRoom(){
+  clearInterval(sendTimer); clearInterval(stateTimer);
+  if(peer){ try{ peer.destroy(); }catch(e){} }
+  peer = null; conns = {}; hostConn = null; isHost = false; racing = false; mode = "single"; myId = "me";
+  $("count").classList.add("hide");
+}
+
+function drawLobby(){
+  $("plist").innerHTML = players.map((r, i) => "<li>" + esc(r.name) + (r.id === myId ? " (you)" : "") + (i === 0 ? '<span class="tag">Host</span>' : "") + "</li>").join("");
+  $("cfgHost").classList.toggle("hide", !isHost);
+  $("cfgInfo").classList.toggle("hide", isHost);
+  if(isHost){ $("cfgDur").value = cfg.dur; $("cfgDiff").value = cfg.diff; }
+  $("cfgInfo").textContent = "Race length: " + DUR_LABEL[cfg.dur] + ". Difficulty: " + DIFF_LABEL[cfg.diff] + ".";
+  $("bStart").classList.toggle("hide", !isHost);
+  $("bStart").disabled = players.length < 2;
+  $("lobbyMsg").textContent = isHost ? (players.length < 2 ? "Waiting for friends to join…" : players.length + " racers are in. Press Start race when everyone is ready.") : "Waiting for the host to start…";
+}
+function sendLobby(){ sendAll({t:"lobby", players, cfg}); drawLobby(); }
+
+function createRoom(attempt){
+  attempt = attempt || 0;
+  if(!havePeer()) return;
+  leaveRoom(); msg(attempt ? "Retrying…" : "Creating room…");
+  const c = newCode();
+  const opts = attempt && !PEER_SERVER ? Object.assign({}, PEER_OPTS, {host:"0.peerjs.com", port:443, secure:true, path:"/"}) : PEER_OPTS;
+  peer = new Peer(PREFIX + c, opts);
+  const mine = peer; let opened = false;
+  setTimeout(() => {
+    if(peer !== mine || opened) return;
+    if(attempt < 1){ createRoom(attempt + 1); return; }
+    msg("Could not reach the room server (0.peerjs.com). It may be blocked or down on this network. Try mobile data or a VPN, or set PEER_SERVER to your own server.");
+  }, 10000);
+  peer.on("disconnected", () => { try{ if(peer === mine && !mine.destroyed) mine.reconnect(); }catch(e){} });
+  peer.on("open", id => {
+    opened = true;
+    mode = "multi"; isHost = true; myId = id; room = c; players = [newPlayer(id, myName())];
+    $("code").textContent = c; show("lobby"); drawLobby(); msg("");
+  });
+  peer.on("connection", conn => {
+    conn.on("data", d => hostGets(conn, d));
+    conn.on("close", () => dropPlayer(conn.peer));
+    conn.on("error", () => dropPlayer(conn.peer));
+  });
+  peer.on("error", e => {
+    if(peer !== mine) return;
+    if(e.type === "unavailable-id") createRoom(attempt);
+    else if(e.type !== "peer-unavailable" && e.type !== "disconnected") msg("Connection problem (" + e.type + "). " + (e.type === "network" || e.type === "server-error" || e.type === "socket-error" ? "The room server is unreachable from this network." : "Try again."));
+  });
+}
+
+function hostGets(conn, d){
+  if(!d || typeof d !== "object") return;
+  if(d.t === "join"){
+    if(racing){ conn.send({t:"busy"}); return; }
+    conns[conn.peer] = conn;
+    if(!players.some(x => x.id === conn.peer)) players.push(newPlayer(conn.peer, String(d.name || "Racer").slice(0, 12)));
+    sendLobby();
+  } else if(d.t === "p"){
+    const r = players.find(x => x.id === conn.peer); if(!r) return;
+    r.p = Math.min(1, Math.max(0, Number(d.p) || 0));
+    r.wpm = Math.min(300, Math.floor(Number(d.wpm) || 0)); r.err = Math.floor(Number(d.err) || 0);
+    if(d.fin && !r.fin) markFinish(r);
+  }
+}
+
+function dropPlayer(id){
+  delete conns[id]; players = players.filter(x => x.id !== id);
+  if(!racing) sendLobby(); else sendAll({t:"state", players});
+}
+
+function hostStart(){
+  if(players.length < 2 || racing) return;
+  racing = true;
+  players.forEach(resetPlayer);
+  const t = makeText(cfg.diff, cfg.dur);
+  sendAll({t:"start", text:t, players, dur:cfg.dur});
+  beginMulti(t, cfg.dur * 1000);
+  const hardStop = Date.now() + cfg.dur * 1000 + 10000;
+  stateTimer = setInterval(() => {
+    if(Date.now() > hardStop) players.forEach(r => { if(!r.fin) markFinish(r); });
+    sendAll({t:"state", players});
+    if(players.every(r => r.fin)){ clearInterval(stateTimer); sendAll({t:"state", players}); }
+  }, 150);
+}
+
+function beginMulti(t, ms){
+  mode = "multi"; durMs = ms; show("race"); resetRace(t); botsOn = false;
+  let n = 3; const c = $("count"); c.classList.remove("hide"); c.textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if(n > 0){ c.textContent = n; return; }
+    clearInterval(iv); c.textContent = "GO!";
+    running = true; startT = performance.now(); input.value = ""; input.focus();
+    setTimeout(() => c.classList.add("hide"), 700);
+    clearInterval(sendTimer); if(!isHost) sendTimer = setInterval(sendMine, 150);
+  }, 1000);
+}
+
+function sendMine(){
+  if(hostConn && hostConn.open) hostConn.send({t:"p", p: text ? pos / text.length : 0, wpm: wpm(), err: errors, fin: done});
+}
+
+function backToLobby(){
+  racing = false; clearInterval(stateTimer);
+  players.forEach(resetPlayer);
+  $("result").classList.add("hide"); show("lobby"); sendLobby();
+}
+
+function joinRoom(){
+  const c = $("joinCode").value.trim().toUpperCase();
+  if(c.length !== 4){ msg("Enter the 4-letter room code."); return; }
+  if(!havePeer()) return;
+  leaveRoom(); msg("Joining…");
+  peer = new Peer(undefined, PEER_OPTS);
+  const mine = peer; let joined = false;
+  peer.on("open", id => {
+    myId = id; room = c; mode = "multi";
+    hostConn = peer.connect(PREFIX + c, {reliable:true, serialization:"json"});
+    const hc = hostConn;
+    hc.on("open", () => { joined = true; hc.send({t:"join", name: myName()}); });
+    hc.on("data", clientGets);
+    hc.on("close", () => { if(peer !== mine) return; leaveRoom(); show("menu"); msg("The host left the room."); });
+    hc.on("error", () => { if(peer === mine && !joined) msg("Could not connect to that room."); });
+  });
+  peer.on("disconnected", () => { try{ if(peer === mine && !mine.destroyed) mine.reconnect(); }catch(e){} });
+  peer.on("error", e => { if(peer !== mine) return; msg(e.type === "peer-unavailable" ? "Room not found. Check the code (the host must keep the room open)." : "Connection problem (" + e.type + ")."); });
+  setTimeout(() => { if(peer === mine && !joined && !$("menu").classList.contains("hide")) msg("Could not connect. Check the code, or try a different network."); }, 15000);
+}
+
+function clientGets(d){
+  if(!d || typeof d !== "object" || !Array.isArray(d.players) && d.t !== "busy") return;
+  if(d.t === "lobby"){
+    clearInterval(sendTimer); players = d.players;
+    if(d.cfg) cfg = {dur: cleanDur(d.cfg.dur), diff: cleanDiff(d.cfg.diff)};
+    $("code").textContent = room;
+    $("result").classList.add("hide"); show("lobby"); drawLobby();
+  } else if(d.t === "start" && typeof d.text === "string" && d.text.length < 20000){
+    players = d.players; beginMulti(d.text, cleanDur(d.dur) * 1000);
+  } else if(d.t === "state"){
+    players = d.players;
+  } else if(d.t === "busy"){
+    leaveRoom(); show("menu"); msg("That race already started. Ask the host to open a new one.");
+  }
+}
+
+$("bCreate").addEventListener("click", () => createRoom(0));
+$("bJoin").addEventListener("click", joinRoom);
+$("bStart").addEventListener("click", hostStart);
+$("bLeave").addEventListener("click", toMenu);
+$("cfgDur").addEventListener("change", () => { cfg.dur = cleanDur($("cfgDur").value); sendLobby(); });
+$("cfgDiff").addEventListener("change", () => { cfg.diff = cleanDiff($("cfgDiff").value); sendLobby(); });
+$("bCopy").addEventListener("click", () => {
+  const url = location.origin + location.pathname + "?room=" + room;
+  const ok = () => $("lobbyMsg").textContent = "Invite link copied.";
+  const fail = () => $("lobbyMsg").textContent = url;
+  navigator.clipboard ? navigator.clipboard.writeText(url).then(ok, fail) : fail();
+});
+const q = new URLSearchParams(location.search).get("room");
+if(q){ $("joinCode").value = q.slice(0, 4).toUpperCase(); msg("Enter your name, then press Join room."); }
+
+show("menu");
+tick();
+</script>
+</body>
+</html>
