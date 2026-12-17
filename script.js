@@ -261,7 +261,7 @@ const PREFIX = "turbotyper-";
 /* Signaling server. null = PeerJS free cloud (0.peerjs.com). If that is blocked/down on your network,
    host your own (npx peerjs --port 9000, or deploy to Render) and set e.g.
    {host:"your-app.onrender.com", port:443, secure:true, path:"/"} */
-const PEER_SERVER = null;
+const PEER_SERVER = {host:"turbotyper-peer.onrender.com", port:443, secure:true, path:"/"};
 const PEER_OPTS = Object.assign({debug:1}, PEER_SERVER || {}, {config:{iceCandidatePoolSize:4, iceServers:[
   {urls:"stun:stun.l.google.com:19302"}, {urls:"stun:stun1.l.google.com:19302"}, {urls:"stun:global.stun.twilio.com:3478"},
   {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}
