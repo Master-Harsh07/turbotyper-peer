@@ -98,6 +98,10 @@ For other devices on your Wi-Fi, replace `localhost` in step 2 with your PC's IP
 - [GitHub guide: pull and push](docs/GIT_GUIDE.md)
 - [Project structure](docs/PROJECT_STRUCTURE.md)
 
+## 🤖 AI disclosure
+ 
+The README  and the artwork  were made with the help of Claude, an AI assistant from Anthropic, and then reviewed by the author.
+
 ---
 
 <p align="center">Made with ❤️ by <a href="https://github.com/Master-Harsh07">Master-Harsh07</a></p>
