@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="240" viewBox="0 0 900 240"><rect width="900" height="240" rx="18" fill="#14161b"/>
+<text x="450" y="78" font-family="Arial,sans-serif" font-size="56" font-weight="900" font-style="italic" fill="#fff" text-anchor="middle">TURBO TYPER</text>
+<text x="450" y="112" font-family="Arial,sans-serif" font-size="20" fill="#aab2c0" text-anchor="middle">Type fast. Drive faster.</text>
+<rect y="150" width="900" height="60" fill="#2c303a"/><path d="M0 180H900" stroke="#f7df1e" stroke-width="4" stroke-dasharray="30 24"/>
+<g transform="translate(390 140)"><path d="M0 34L6 20 34 17 52 4 76 6 90 17 124 24 128 36 0 38Z" fill="#e4572e"/><path d="M45 17L56 8 73 10 80 17Z" fill="#9fd3ff"/><circle cx="28" cy="38" r="11" fill="#08090b" stroke="#c5ccd7" stroke-width="4"/><circle cx="100" cy="38" r="11" fill="#08090b" stroke="#c5ccd7" stroke-width="4"/></g>
+<path d="M290 156H370M310 168H376M280 180H366" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>
